@@ -24,3 +24,7 @@ baseline/
 after/
 policy-check/
 .DS_Store
+
+# Offline package output
+vault-offline-*
+oc-offline-*
