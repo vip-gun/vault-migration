@@ -1,0 +1,67 @@
+site_name: Vault unseal migration
+site_description: Move the Vault unsealer from OpenShift to a RHEL 9 VM
+site_url: https://vip-gun.github.io/vault-migration/
+repo_url: https://github.com/vip-gun/vault-migration
+repo_name: vip-gun/vault-migration
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle: { icon: material/weather-night, name: Switch to dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle: { icon: material/weather-sunny, name: Switch to light mode }
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Install:
+      - Vault package: install/vault-package.md
+      - oc CLI package: install/oc-package.md
+  - Backup:
+      - 1. Review the source: backup/review.md
+      - 2. Back up: backup/backup.md
+  - Migration:
+      - 1. Assess the source: migration/1-assess.md
+      - 2. Prepare the VM: migration/2-prepare-vm.md
+      - 3. Certificates: migration/3-certificates.md
+      - 4. Rehearse: migration/4-rehearsal.md
+      - 5. Cut over: migration/5-cutover.md
+      - 6. Operate: migration/6-operate.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tasklist: { custom_checkbox: true }
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+plugins:
+  - search
+
+extra:
+  generator: false

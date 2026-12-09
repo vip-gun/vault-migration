@@ -1,11 +1,6 @@
----
-title: Vault package and install
-nav_order: 2
----
-
 # Vault offline package and install
 
-Installs Vault on one RHEL 9 VM that has no internet but can reach Red Hat Satellite. The migration steps are in [migration.md](migration.md).
+Installs Vault on one RHEL 9 VM that has no internet but can reach Red Hat Satellite. The migration steps are in [migration runbook](../migration/1-assess.md).
 
 The package holds only what Satellite can't provide: the signed Vault RPM and HashiCorp's RPM signing key. Everything else comes from Satellite.
 

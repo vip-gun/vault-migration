@@ -3,7 +3,7 @@
 # make-offline-package.sh
 # Builds the offline package for the Vault VM (RHEL 9, x86_64): the signed Vault RPM plus
 # HashiCorp's RPM signing key, in one tarball. Run it where there is internet access,
-# directly or through a proxy. Everything else comes from Satellite (see docs/vault-package.md).
+# directly or through a proxy. Everything else comes from Satellite (see docs/install/vault-package.md).
 #
 # Usage: ./make-offline-package.sh [options]
 #   -v, --version X.Y.Z    Vault version                       (default 2.2.2)
@@ -94,13 +94,21 @@ else
   warn "rpm not found: the signature is checked on the VM with 'rpm -K' (install step 2)."
 fi
 
-# Include the instructions, when they sit next to this script
+# Include the guides (Markdown pages from docs/) and a short README
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# (docs/vault-package.md becomes README.md; the Jekyll front matter is stripped)
-for f in vault-package:README migration:migration backup:backup; do
-  src="$HERE/docs/${f%%:*}.md"
-  [[ -f "$src" ]] && { awk 'NR==1&&/^---$/{fm=1;next} fm&&/^---$/{fm=0;next} !fm' "$src" > "$D/${f##*:}.md"; chmod 644 "$D/${f##*:}.md"; }
-done
+if [[ -d "$HERE/docs" ]]; then
+  ( cd "$HERE/docs" && find . -name '*.md' -not -path './.*' | while read -r f; do mkdir -p "$D/docs/$(dirname "$f")"; cp "$f" "$D/docs/$f"; done )
+  chmod -R u+rwX,go+rX "$D/docs"
+  cat > "$D/README.md" <<EOT
+# Vault offline package ($VERSION, RHEL 9 x86_64)
+
+1. Install: docs/install/vault-package.md (section "Install on the VM")
+2. Migrate: docs/migration/1-assess.md, then 2 to 6 in order
+3. Back up the source first: docs/backup/review.md, then docs/backup/backup.md
+
+The same guides are published at https://vip-gun.github.io/vault-migration/
+EOT
+fi
 
 ( cd "$D" && $SHA "$RPM" hashicorp-rpm.gpg > SHA256SUMS )
 

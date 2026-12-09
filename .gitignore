@@ -28,3 +28,4 @@ policy-check/
 # Offline package output
 vault-offline-*
 oc-offline-*
+site/

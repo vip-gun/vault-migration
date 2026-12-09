@@ -1,8 +1,3 @@
----
-title: oc CLI package
-nav_order: 5
----
-
 # oc CLI offline package
 
 `oc` is not in the Vault package or the RHEL repos. Build a separate package for it, on a machine with internet:
