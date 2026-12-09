@@ -1,0 +1,14 @@
+title: Vault unseal migration
+description: Move the Vault unsealer from OpenShift to a RHEL 9 VM
+remote_theme: just-the-docs/just-the-docs
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+search_enabled: true
+heading_anchors: true
+color_scheme: light
+aux_links:
+  "View on GitHub": ["https://github.com/vip-gun/vault-migration"]

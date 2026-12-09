@@ -1,8 +1,13 @@
+---
+title: Migration runbook
+nav_order: 4
+---
+
 # Migrate the `vault-unseal` Vault from OpenShift to one RHEL 9 VM (1.15.2 → 2.2.2)
 
 **Scope:** the Vault CE 1.15.2 instance on OpenShift provides **Transit auto-unseal** for other (*downstream*) Vaults. It moves, with all its data, to **one RHEL 9 VM** running Vault 2.2.2 with Integrated Storage (Raft). The encrypted data and the keyring move unchanged, so the **original unseal keys** still unseal it, and the transit keys and downstream tokens keep working.
 
-Install Vault on the VM first with [README.md](README.md).
+Install Vault on the VM first with [Vault package and install](vault-package.md).
 
 **One VM means:** if it is down, downstream Vaults can't *restart or unseal*. Running ones stay up. Keep tested snapshots and the offline package, so you can rebuild on a new VM.
 
@@ -55,7 +60,7 @@ The rehearsal (§5) is the real test.
 
 ## 4. Prepare the VM
 
-After installing the RPM (README §2):
+After installing the RPM (install step 2):
 
 ```bash
 sudo install -d -o vault -g vault -m 750 /opt/vault/tls /opt/vault/data

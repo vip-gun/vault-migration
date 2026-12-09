@@ -1,6 +1,11 @@
+---
+title: Review and backup
+nav_order: 3
+---
+
 # Review and back up the Vault instance on OpenShift (Helm deployment)
 
-Work through Part A (review, read-only), then Part B (backup). Related: [vault-unseal-migration.md](vault-unseal-migration.md).
+Work through Part A (review, read-only), then Part B (backup). Related: [migration.md](migration.md).
 
 ## Before you start
 

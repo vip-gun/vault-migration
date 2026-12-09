@@ -3,7 +3,7 @@
 # make-offline-package.sh
 # Builds the offline package for the Vault VM (RHEL 9, x86_64): the signed Vault RPM plus
 # HashiCorp's RPM signing key, in one tarball. Run it where there is internet access,
-# directly or through a proxy. Everything else comes from Satellite (see README.md).
+# directly or through a proxy. Everything else comes from Satellite (see docs/vault-package.md).
 #
 # Usage: ./make-offline-package.sh [options]
 #   -v, --version X.Y.Z    Vault version                       (default 2.2.2)
@@ -91,12 +91,16 @@ if command -v rpm >/dev/null; then
   rpm --dbpath "$WORK/rpmdb" -K "$D/$RPM" | tee "$WORK/k.txt"
   grep -q "signatures OK" "$WORK/k.txt" || die "RPM signature check FAILED"
 else
-  warn "rpm not found: the signature is checked on the VM with 'rpm -K' (README step 2)."
+  warn "rpm not found: the signature is checked on the VM with 'rpm -K' (install step 2)."
 fi
 
 # Include the instructions, when they sit next to this script
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for f in README.md vault-unseal-migration.md; do [[ -f "$HERE/$f" ]] && { cp "$HERE/$f" "$D/$f"; chmod 644 "$D/$f"; }; done
+# (docs/vault-package.md becomes README.md; the Jekyll front matter is stripped)
+for f in vault-package:README migration:migration backup:backup; do
+  src="$HERE/docs/${f%%:*}.md"
+  [[ -f "$src" ]] && { awk 'NR==1&&/^---$/{fm=1;next} fm&&/^---$/{fm=0;next} !fm' "$src" > "$D/${f##*:}.md"; chmod 644 "$D/${f##*:}.md"; }
+done
 
 ( cd "$D" && $SHA "$RPM" hashicorp-rpm.gpg > SHA256SUMS )
 
