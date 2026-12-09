@@ -29,3 +29,6 @@ policy-check/
 vault-offline-*
 oc-offline-*
 site/
+
+# Local assistant context
+CLAUDE.md
