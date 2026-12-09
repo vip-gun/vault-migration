@@ -1,0 +1,55 @@
+/* Landing page */
+.md-typeset .hero {
+  margin: 0 -0.8rem 2rem;
+  padding: 3.5rem 2rem 3rem;
+  border-radius: 1rem;
+  text-align: center;
+  color: #fff;
+  background: radial-gradient(1200px 400px at 15% -20%, rgba(255,255,255,.18), transparent 60%),
+              linear-gradient(135deg, #3f51b5 0%, #5e35b1 55%, #00897b 120%);
+}
+.md-typeset .hero h1 { color: #fff; margin: 0 0 .6rem; font-weight: 800; letter-spacing: -.02em; font-size: 2.4rem; }
+.md-typeset .hero p { margin: 0 auto 1.6rem; max-width: 40rem; font-size: 1.05rem; opacity: .92; }
+.md-typeset .hero .md-button { margin: .25rem; border-radius: 2rem; color: #fff; border-color: rgba(255,255,255,.7); }
+.md-typeset .hero .md-button--primary { background: #fff; color: #3f51b5; border-color: #fff; font-weight: 700; }
+.md-typeset .hero .md-button:hover { background: rgba(255,255,255,.2); color: #fff; border-color: #fff; }
+.md-typeset .hero .md-button--primary:hover { background: #eef; color: #303f9f; }
+
+.md-typeset .flow {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: stretch; margin: 0 0 2rem;
+}
+.md-typeset .flow .node {
+  padding: 1.1rem 1.3rem; border-radius: .8rem;
+  border: 1px solid var(--md-default-fg-color--lightest); background: var(--md-code-bg-color);
+}
+.md-typeset .flow .node strong { display: block; font-size: 1.05rem; }
+.md-typeset .flow .node span { font-size: .8rem; opacity: .75; }
+.md-typeset .flow .arrow { align-self: center; font-size: 1.8rem; color: var(--md-primary-fg-color); }
+@media (max-width: 44rem) {
+  .md-typeset .flow { grid-template-columns: 1fr; }
+  .md-typeset .flow .arrow { transform: rotate(90deg); justify-self: center; }
+  .md-typeset .hero h1 { font-size: 1.8rem; }
+}
+
+.md-typeset .steps { counter-reset: step; display: grid; gap: .9rem; margin: 1rem 0 2rem; }
+.md-typeset .steps .step {
+  counter-increment: step; position: relative; padding: .9rem 1.2rem .9rem 4rem;
+  border: 1px solid var(--md-default-fg-color--lightest); border-radius: .8rem;
+  transition: transform .15s, box-shadow .15s;
+}
+.md-typeset .steps .step:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.md-typeset .steps .step::before {
+  content: counter(step); position: absolute; left: 1.1rem; top: 50%; transform: translateY(-50%);
+  width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; color: #fff; background: var(--md-primary-fg-color);
+}
+.md-typeset .steps .step strong { display: block; }
+.md-typeset .steps .step p { margin: .15rem 0 0; font-size: .9rem; opacity: .85; }
+.md-typeset .steps .step a { font-weight: 600; }
+
+.md-typeset .badges { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin: 0 0 2rem; }
+.md-typeset .badges span {
+  padding: .25rem .8rem; border-radius: 2rem; font-size: .75rem; font-weight: 600;
+  background: var(--md-code-bg-color); border: 1px solid var(--md-default-fg-color--lightest);
+}
+.md-typeset .grid.cards > ul > li { border-radius: .8rem; }

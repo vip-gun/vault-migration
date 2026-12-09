@@ -4,43 +4,93 @@ hide:
   - toc
 ---
 
-# Vault unseal migration
+<div class="hero" markdown>
 
-Move the `vault-unseal` Vault (1.15.2, Transit auto-unseal for three downstream Vaults) from OpenShift to **one RHEL 9 VM** running **Vault 2.2.2**. The VM has no internet access, only Red Hat Satellite.
+# Move the Vault unsealer off OpenShift
+
+One RHEL 9 VM, Vault 2.2.2, fully offline. A tested path from **1.15.2** on OpenShift, with backup, rehearsal and rollback.
+
+[Start with the backup](backup/review.md){ .md-button .md-button--primary }
+[Read the runbook](migration/1-assess.md){ .md-button }
+
+</div>
+
+<div class="flow" markdown>
+<div class="node" markdown><strong>:material-kubernetes: OpenShift</strong><span>Vault CE 1.15.2 · Helm chart</span></div>
+<div class="arrow">➜</div>
+<div class="node" markdown><strong>:material-server: RHEL 9 VM</strong><span>Vault 2.2.2 · RPM · systemd · Raft</span></div>
+</div>
+
+<div class="badges" markdown>
+<span>Transit auto-unseal for 3 Vaults</span>
+<span>1.15.2 · 1.16.3 · 1.18.1-ubi</span>
+<span>No internet, Satellite only</span>
+<span>Downstream upgrades out of scope</span>
+</div>
+
+## The plan
+
+<div class="steps" markdown>
+
+<div class="step" markdown>
+**Build the offline packages**
+
+Signed Vault RPM for the VM and `oc` for the admin host. [Vault package](install/vault-package.md) · [oc package](install/oc-package.md)
+</div>
+
+<div class="step" markdown>
+**Review and back up the source**
+
+Inventory, tokens and policies, then a Raft snapshot or a cold copy. [Review](backup/review.md) · [Back up](backup/backup.md)
+</div>
+
+<div class="step" markdown>
+**Prepare the VM and certificates**
+
+Install, configure, and issue a certificate from your Microsoft CA. [Prepare the VM](migration/2-prepare-vm.md) · [Certificates](migration/3-certificates.md)
+</div>
+
+<div class="step" markdown>
+**Rehearse**
+
+Restore on 2.2.2 and auto-unseal once from each downstream version. [Rehearse](migration/4-rehearsal.md)
+</div>
+
+<div class="step" markdown>
+**Cut over**
+
+Final backup, restore, validate, and point the downstream Vaults at the new address. [Cut over](migration/5-cutover.md)
+</div>
+
+<div class="step" markdown>
+**Operate**
+
+Metrics, a daily snapshot, and decommission the old deployment after a safe period. [Operate](migration/6-operate.md)
+</div>
+
+</div>
+
+## Before you start
 
 <div class="grid cards" markdown>
 
--   :material-package-variant: **1. Build the packages**
+-   :material-shield-key: **Access**
 
     ---
 
-    Offline Vault RPM for the VM and `oc` CLI for the admin host, built where there is internet.
+    Cluster admin on the source, a Vault admin token, and the **unseal key holders** reachable.
 
-    [:octicons-arrow-right-24: Vault package](install/vault-package.md) · [oc package](install/oc-package.md)
-
--   :material-magnify-scan: **2. Review the source**
+-   :material-calendar-clock: **A window**
 
     ---
 
-    Read-only inventory of the Helm deployment, tokens and policies, and what breaks on 2.2.
+    Agreed with the owners of the three downstream Vaults. They can't unseal while the source is down.
 
-    [:octicons-arrow-right-24: Review](backup/review.md)
-
--   :material-backup-restore: **3. Back it up**
+-   :material-undo-variant: **Rollback**
 
     ---
 
-    Raft snapshot (no downtime) or a `file` storage cold copy, encrypted and verified.
-
-    [:octicons-arrow-right-24: Backup](backup/backup.md)
-
--   :material-swap-horizontal: **4. Migrate**
-
-    ---
-
-    Prepare the VM and certificates, rehearse, cut over, switch the downstream Vaults, and roll back if needed.
-
-    [:octicons-arrow-right-24: Runbook](migration/1-assess.md)
+    Vault 2.x data can't be downgraded, so the old instance stays as the fallback until you decommission it.
 
 </div>
 
