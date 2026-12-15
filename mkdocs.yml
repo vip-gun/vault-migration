@@ -43,6 +43,7 @@ nav:
       - 1. Assess the source: migration/1-assess.md
       - 2. Prepare the VM: migration/2-prepare-vm.md
       - 3. Certificates: migration/3-certificates.md
+      - Convert a PFX to PEM: migration/pfx-convert.md
       - 4. Rehearse: migration/4-rehearsal.md
       - 5. Cut over: migration/5-cutover.md
       - 6. Operate: migration/6-operate.md
