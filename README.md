@@ -32,6 +32,7 @@ Rollback stays possible until the old deployment is removed: Vault 2.x data can'
 | Install | [Vault package](docs/install/vault-package.md), [oc CLI package](docs/install/oc-package.md) |
 | Backup | [Review the source](docs/backup/review.md), [Back up](docs/backup/backup.md) |
 | Migration | [Assess](docs/migration/1-assess.md), [Prepare the VM](docs/migration/2-prepare-vm.md), [Certificates](docs/migration/3-certificates.md), [Rehearse](docs/migration/4-rehearsal.md), [Cut over](docs/migration/5-cutover.md), [Operate](docs/migration/6-operate.md) |
+| Debugging | [Raft snapshot errors](docs/debugging/snapshot-errors.md), [Certificate renewal](docs/debugging/certificate-renewal.md), [Convert a PFX to PEM](docs/debugging/pfx-convert.md) |
 
 ## Offline packages
 
