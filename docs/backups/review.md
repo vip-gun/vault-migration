@@ -1,33 +1,10 @@
 # Review the source
 
-This page is read-only. When the review is clean, continue with the [backup](backup.md). Related: [migration runbook](../migration/1-assess.md).
+This page is read-only. When the review is clean, continue with the [backup](backup.md). Related: [Unsealer migration](../unsealer/index.md).
 
 ## Before you start
 
-- [ ] `oc` logged in as cluster admin, plus `helm` and `jq` on your machine
-- [ ] A Vault **root or admin token**
-- [ ] The **unseal key holders** are known and reachable. A backup is useless without the original unseal keys.
-
-Run everything from **one shell** (bash or zsh), in a private folder **outside any git repository**:
-
-```bash
-oc whoami && oc whoami --show-server        # confirm you are on the right cluster
-export NS=<vault-namespace>
-export RELEASE=<helm-release>               # helm list -n $NS
-oc get statefulset -n $NS                   # the StatefulSet name is not always the release name
-export STS=<statefulset-name>
-export POD=${STS}-0
-
-BK=~/vault-backup-$(date +%F); mkdir -p "$BK" && chmod 700 "$BK" && cd "$BK"
-umask 077
-
-printf 'Vault token: '; read -rs VAULT_TOKEN; echo       # typed, not stored in shell history
-
-# Runs the vault CLI inside the pod. The token goes through stdin, not the command line.
-v() { printf '%s' "$VAULT_TOKEN" | oc exec -i -n "$NS" "$POD" -- sh -c 'VAULT_TOKEN="$(cat)" vault "$@"' vault "$@"; }
-```
-
-If `v` fails with a certificate error, the pod's `VAULT_ADDR` or `VAULT_CACERT` doesn't match its listener. Check with `oc exec -n $NS $POD -- env | grep VAULT`.
+Open the **setup shell** in [Pre-checks, step 0](../plan/checks.md#0-setup): it defines the variables and the `v`, `oc_v` and `helm_v` helpers used here, and the private folder for the output. Set `POD` to the active pod ([Pre-checks, step 5](../plan/checks.md#5-deployment-ha-and-the-active-pod)).
 
 ---
 
@@ -36,13 +13,13 @@ If `v` fails with a certificate error, the pod's `VAULT_ADDR` or `VAULT_CACERT` 
 ### A1. Deployment
 
 ```bash
-helm list -n $NS                                         | tee helm-release.txt
-helm history $RELEASE -n $NS                             | tee helm-history.txt
-helm get values $RELEASE -n $NS -a                       > helm-values.yaml
-helm get manifest $RELEASE -n $NS                        > helm-manifest.yaml
-oc get statefulset,pod,svc,route,cm,pvc -n $NS -o wide   | tee k8s-objects.txt
-oc get statefulset $STS -n $NS -o jsonpath='{.spec.replicas}{"\n"}{.spec.template.spec.containers[0].image}{"\n"}' | tee replicas-image.txt
-oc get pvc -n $NS -o custom-columns=NAME:.metadata.name,SIZE:.status.capacity.storage,CLASS:.spec.storageClassName
+helm_v list                                         | tee helm-release.txt
+helm_v history $RELEASE                             | tee helm-history.txt
+helm_v get values $RELEASE -a                       > helm-values.yaml
+helm_v get manifest $RELEASE                        > helm-manifest.yaml
+oc_v get statefulset,pod,svc,route,cm,pvc -o wide   | tee k8s-objects.txt
+oc_v get statefulset $STS -o jsonpath='replicas={.spec.replicas} updateStrategy={.spec.updateStrategy.type} image={.spec.template.spec.containers[0].image}{"\n"}' | tee replicas-image.txt
+oc_v get pvc -o custom-columns=NAME:.metadata.name,SIZE:.status.capacity.storage,CLASS:.spec.storageClassName
 ```
 
 Also check whether something else manages the deployment (Argo CD, an operator, a pipeline). It could undo a scale-down later.
@@ -50,8 +27,8 @@ Also check whether something else manages the deployment (Argo CD, an operator, 
 ### A2. Status, version, storage and seal
 
 ```bash
-for p in $(oc get pod -n $NS -o name | grep "/${STS}-[0-9]"); do
-  echo "== $p"; oc exec -n $NS ${p#pod/} -- vault status; done | tee vault-status.txt
+for p in $(oc_v get pod -o name | grep "/${STS}-[0-9]"); do
+  echo "== $p"; oc_v exec ${p#pod/} -- vault status; done | tee vault-status.txt
 ```
 
 | Field | Expected / meaning |
@@ -67,7 +44,7 @@ Check the token, and for Raft the peers:
 ```bash
 v token lookup | grep -E 'display_name|policies|ttl'
 v operator raft list-peers | tee raft-peers.txt          # raft only
-oc get cm -n $NS -o yaml | grep -nE 'storage "|path *=|seal "|tls_|plugin_directory|audit' | tee config-lines.txt
+oc_v get cm -o yaml | grep -nE 'storage "|path *=|seal "|tls_|plugin_directory|audit' | tee config-lines.txt
 ```
 
 ### A3. Vault content (also your baseline for after a restore)
@@ -123,7 +100,7 @@ mkdir -p fmt-check && cp policy_*.hcl fmt-check/
 for f in fmt-check/*.hcl; do vault policy fmt "$f" >/dev/null 2>&1 || echo "PARSE ERROR: $f"; done
 ```
 
-The built-in `default` policy uses `{{...}}` templates, so it appears in the `grep` above. That is expected. See [runbook §3](../migration/1-assess.md).
+The built-in `default` policy uses `{{...}}` templates, so it appears in the `grep` above. That is expected. See [runbook §3](../unsealer/1-assess.md).
 
 ### A6. Record the result
 

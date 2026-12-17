@@ -49,7 +49,7 @@ Vault upgrades its internal data on this first unseal. Watch `journalctl -u vaul
 ```bash
 vault status                    # Version 2.2.2, Sealed false, Storage raft
 vault operator raft list-peers  # only vault-unseal-1. If old pods (vault-0 ...) show, run: vault operator raft remove-peer <id>
-# re-export the baseline into ./after and compare
+# re-export the baseline files into ./after (the commands of Review, A3 and A4, with `vault` instead of `v`) and compare
 diff <(jq -S 'map_values({type,local,seal_wrap})' baseline/secrets.json) <(jq -S 'map_values({type,local,seal_wrap})' after/secrets.json)
 diff baseline/policies.txt after/policies.txt
 for f in baseline/policy_*.hcl; do diff "$f" after/$(basename "$f"); done

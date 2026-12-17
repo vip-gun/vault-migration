@@ -1,4 +1,4 @@
-# Certificates
+# Certificate requirements and issuing
 
 If a downstream Vault rejects the VM's certificate, it **can't auto-unseal**. So this is a blocker, not a detail.
 
@@ -15,28 +15,15 @@ If a downstream Vault rejects the VM's certificate, it **can't auto-unseal**. So
 
 The RPM generates a self-signed `tls.crt`/`tls.key` at install. They are unused, because `vault.hcl` points at your own files.
 
-**Check before the migration** (on the source and the downstream hosts)
+**Check before the migration**
+
+What each Vault trusts today, what the unsealer presents, and whether the chain verifies are the [Pre-checks](../plan/checks.md) (steps 1 and 2). For what depends on the sub CA, and the rollout order, see [Renewal](renewal.md). If the source listener uses mutual TLS, replicate `tls_require_and_verify_client_cert` on the VM:
 
 ```bash
-# 1. What does each downstream Vault trust and send today? Run on each of the 3 (or read the ConfigMap).
-grep -A12 'seal "transit"' /etc/vault.d/*.hcl
-#    tls_ca_cert        -> the CA it trusts: must be able to verify the new certificate
-#    tls_skip_verify    -> if true, certificate problems are hidden today and may show up when you fix it
-#    tls_client_cert/key -> the source requires mutual TLS: replicate tls_require_and_verify_client_cert on the VM
-#    tls_server_name    -> must match a SAN of the new certificate
-
-# 2. What certificate does the source present now? (A Route means the ROUTER's certificate.)
-oc get route -n $NS -o jsonpath='{.items[*].spec.tls}'          # termination: edge, passthrough or reencrypt
-openssl s_client -connect <current-host>:443 -servername <current-host> -showcerts </dev/null \
-  | openssl x509 -noout -issuer -subject -enddate               # the issuer is the CA downstream Vaults trust now
-
-# 3. Does the source listener use mutual TLS?
-grep -E 'tls_require_and_verify_client_cert|tls_client_ca_file' vault-config-cm.yaml helm-values.yaml 2>/dev/null
+oc_v get cm -o yaml | grep -E 'tls_require_and_verify_client_cert|tls_client_ca_file'
 ```
 
-If your internal CA is not already trusted by every downstream Vault, give them the new CA file **before** the switch. Mount it into the **1.18.1 UBI container**, which does not trust your internal CA, and set `tls_ca_cert` to it. A `tls_ca_cert` or `address` change needs a restart of that downstream Vault. Fold it into the rolling restarts in §8. It is **not** a seal migration.
-
-**Verify on the VM** (also in §5a):
+**Verify on the VM** (the same checks run again in [Rehearse, §5a](../unsealer/3-rehearsal.md)):
 
 ```bash
 openssl x509 -in /opt/vault/tls/vault.crt -noout -subject -enddate -ext subjectAltName
@@ -45,3 +32,12 @@ curl --cacert ca.pem https://vault-unseal.example.com:8200/v1/sys/health -o /dev
 ```
 
 **Renewing:** replace the files, then `sudo systemctl reload vault`. This sends SIGHUP, reloads the certificate and does **not** seal Vault. Don't `restart`: that seals it and needs a manual unseal. Alert on expiry under 30 days (§10). Vault's internal cluster certificates need nothing from you.
+
+## SANs for the three OpenShift Vaults
+
+The certificate of TST, STG and PRD should list every name a client or a pod uses:
+
+- the public name (or the Route host) that clients use
+- `vault-active.<namespace>.svc` and `vault.<namespace>.svc`, so in-cluster jobs such as the backup CronJob verify TLS and always reach the leader
+- the pod DNS names (`<release>-0.<release>-internal`, and so on), so Raft retry-join and standby redirects verify when `api_addr` uses a DNS name instead of the pod IP ([Raft snapshot errors](../debugging/snapshot-errors.md))
+- `127.0.0.1` for commands run inside the pod

@@ -7,11 +7,7 @@ Each downstream Vault (TST, STG, PRD) uses a token to reach the Transit key on t
 
 ## Why it expires
 
-A token created without `-period` gets the default TTL (32 days on a default Vault), and renewal can't pass its max TTL. Check the current one on the unsealer:
-
-```bash
-vault token lookup -accessor <accessor>      # period 0s, or an expire_time = it will expire
-```
+A token created without `-period` gets the default TTL (32 days on a default Vault), and renewal can't pass its max TTL. To check the current one, run [Pre-checks, step 3](../plan/checks.md#3-seal-token): no `period`, or an `expire_time`, means it will expire.
 
 ## The fix
 
@@ -34,7 +30,7 @@ With the token in the `seal "transit"` stanza, anyone who can read ConfigMaps in
 2. Inject it with the Helm chart value `server.extraSecretEnvironmentVars` (`envName: VAULT_TOKEN`, with the Secret name and key).
 3. Remove the `token =` line from the config.
 
-This needs a `helm upgrade`, so test it on TST first. `VAULT_TOKEN` inside the pod also affects `vault` commands run there, which then use the seal token. The `v` helper in the [review guide](../backup/review.md) sets the token explicitly, so it isn't affected.
+This needs a `helm upgrade`, so test it on TST first. `VAULT_TOKEN` inside the pod also affects `vault` commands run there, which then use the seal token. The `v` helper in the [review guide](../backups/review.md) sets the token explicitly, so it isn't affected.
 
 ## Rotate a token
 
@@ -77,9 +73,9 @@ echo "Then revoke the old token:  vault token revoke -accessor <old-accessor>"
 Then restart, one pod at a time:
 
 ```bash
-oc get pod -n $NS -o wide                                   # find the active pod first
-oc delete pod -n $NS <standby-pod>                          # the StatefulSet recreates it
-oc exec -n $NS <standby-pod> -- vault status | grep -E 'Sealed|HA Mode'    # Sealed false
+oc_v get pod -o wide                                   # find the active pod first
+oc_v delete pod <standby-pod>                          # the StatefulSet recreates it
+oc_v exec <standby-pod> -- vault status | grep -E 'Sealed|HA Mode'    # Sealed false
 # repeat for the other standbys, then the active pod last
 ```
 

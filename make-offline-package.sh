@@ -3,7 +3,7 @@
 # make-offline-package.sh
 # Builds the offline package for the Vault VM (RHEL 9, x86_64): the signed Vault RPM plus
 # HashiCorp's RPM signing key, in one tarball. Run it where there is internet access,
-# directly or through a proxy. Everything else comes from Satellite (see docs/install/vault-package.md).
+# directly or through a proxy. Everything else comes from Satellite (see docs/unsealer/vault-package.md).
 #
 # Usage: ./make-offline-package.sh [options]
 #   -v, --version X.Y.Z    Vault version                       (default 2.2.2)
@@ -102,9 +102,10 @@ if [[ -d "$HERE/docs" ]]; then
   cat > "$D/README.md" <<EOT
 # Vault offline package ($VERSION, RHEL 9 x86_64)
 
-1. Install: docs/install/vault-package.md (section "Install on the VM")
-2. Migrate: docs/migration/1-assess.md, then 2 to 6 in order
-3. Back up the source first: docs/backup/review.md, then docs/backup/backup.md
+1. Install: docs/unsealer/vault-package.md (section "Install on the VM")
+2. Back up the source first: docs/backups/review.md, then docs/backups/backup.md
+3. Certificates: docs/certificates/index.md
+4. Migrate: docs/unsealer/1-assess.md, then 2 to 5 in order
 
 The same guides are published at https://vip-gun.github.io/vault-migration/
 EOT

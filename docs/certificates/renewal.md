@@ -33,14 +33,14 @@ The sub CA's end date is the one that matters. Every leaf must be reissued befor
 **Certificates stored in the cluster** (repeat per namespace):
 
 ```bash
-oc get secret -n $NS -o json | jq -r '.items[] | .metadata.name as $n | (.data // {}) | to_entries[] | "\($n) \(.key) \(.value)"' |
+oc_v get secret -o json | jq -r '.items[] | .metadata.name as $n | (.data // {}) | to_entries[] | "\($n) \(.key) \(.value)"' |
 while read -r n k v; do
   echo "$v" | base64 -d 2>/dev/null | grep -q 'BEGIN CERTIFICATE' &&
     echo "$n/$k: $(echo "$v" | base64 -d | openssl x509 -noout -subject -enddate 2>/dev/null | tr '\n' ' ')"
 done
 
-oc get cm -n $NS -o yaml | grep -nE 'tls_|ca_cert|api_addr|cluster_addr'     # listener and seal config
-oc get route -n $NS -o yaml | grep -E 'termination|destinationCACertificate|certificate:'
+oc_v get cm -o yaml | grep -nE 'tls_|ca_cert|api_addr|cluster_addr'     # listener and seal config
+oc_v get route -o yaml | grep -E 'termination|destinationCACertificate|certificate:'
 v list auth/cert/certs 2>/dev/null          # then: v read auth/cert/certs/<name>
 v secrets list | grep pki                   # then check each pki mount's issuer chain
 ```
@@ -58,8 +58,8 @@ Ask your PKI team which one it is.
 
 Treat each Vault as its own change. Start with the least critical one.
 
-1. **Give the clients the new chain first** (and put old and new chains in `vault.ca`, the Raft `retry_join` CA file), keeping the old one in their bundles (apps, agents, Prometheus, Route, `auth/cert`). Both chains are trusted during the overlap.
-2. **Issue the new certificate** with the same SANs ([Certificates](../migration/3-certificates.md), and the [PFX script](pfx-convert.md) if you receive a PFX file). Add a DNS name for `api_addr` to the SANs ([Raft snapshot errors](snapshot-errors.md)).
+1. **Give the clients the new chain first**, keeping the old one in their bundles: apps, agents, Prometheus, Route, `auth/cert`, and `vault.ca` (the Raft `retry_join` CA file). Both chains are trusted during the overlap. The 1.18.1 UBI image doesn't trust your internal CA by default, so mount the CA file into it and set `tls_ca_cert` to it. A `tls_ca_cert` change needs a restart of that Vault.
+2. **Issue the new certificate** ([requirements](requirements.md), SANs as listed there; use the [PFX script](pfx-convert.md) if you receive a PFX file).
 3. **Install it and reload without restarting.** Update the Secret the pod mounts, then reload on **each pod**:
    ```bash
    oc exec -n $NS $POD -- sh -c 'kill -HUP 1'
@@ -72,6 +72,6 @@ Treat each Vault as its own change. Start with the least critical one.
 
 The unsealer is not a client of these Vaults, so renewing their certificates doesn't touch it. The link goes the other way: each Vault trusts the unsealer through `tls_ca_cert` in its seal stanza.
 
-- The unsealer's own certificate is replaced for the VM anyway ([Certificates](../migration/3-certificates.md)).
+- The unsealer's own certificate is replaced for the VM anyway ([requirements](requirements.md)).
 - If the new VM certificate comes from a **new** sub CA, add the new chain to `tls_ca_cert` on all three Vaults **before the cutover**. Otherwise they can't unseal at their next restart, and that failure stays hidden until then.
 - If the old OpenShift unsealer stays in use past the sub CA's expiry, its certificate needs renewing too.

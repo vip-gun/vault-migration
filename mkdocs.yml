@@ -33,28 +33,36 @@ theme:
 
 nav:
   - Home: index.md
-  - Plan: plan.md
-  - Pre-checks: checks.md
-  - Install:
-      - Vault package: install/vault-package.md
-      - oc CLI package: install/oc-package.md
-  - Backup:
-      - 1. Review the source: backup/review.md
-      - 2. Back up: backup/backup.md
-  - Migration:
-      - 1. Assess the source: migration/1-assess.md
-      - 2. Prepare the VM: migration/2-prepare-vm.md
-      - 3. Certificates: migration/3-certificates.md
-      - 4. Rehearse: migration/4-rehearsal.md
-      - 5. Cut over: migration/5-cutover.md
-      - 6. Operate: migration/6-operate.md
+  - Plan:
+      - Overview: plan/index.md
+      - Pre-checks: plan/checks.md
+  - 1. Backups:
+      - backups/index.md
+      - Review the source: backups/review.md
+      - Back up: backups/backup.md
+  - 2. Certificates:
+      - certificates/index.md
+      - Requirements and issuing: certificates/requirements.md
+      - Renewal: certificates/renewal.md
+      - Convert a PFX to PEM: certificates/pfx-convert.md
+  - 3. Unsealer migration:
+      - unsealer/index.md
+      - Vault package and install: unsealer/vault-package.md
+      - oc CLI package: unsealer/oc-package.md
+      - 1. Assess the source: unsealer/1-assess.md
+      - 2. Prepare the VM: unsealer/2-prepare-vm.md
+      - 3. Rehearse: unsealer/3-rehearsal.md
+      - 4. Cut over: unsealer/4-cutover.md
+      - 5. Operate: unsealer/5-operate.md
+  - 4. Upgrades:
+      - upgrades/index.md
   - Debugging:
       - debugging/index.md
       - Raft snapshot errors: debugging/snapshot-errors.md
-      - Certificate renewal: debugging/certificate-renewal.md
-      - Check the unsealer link: debugging/unsealer-link.md
       - Seal token (later): debugging/seal-token.md
-      - Convert a PFX to PEM: debugging/pfx-convert.md
+
+validation:
+  anchors: warn
 
 markdown_extensions:
   - admonition

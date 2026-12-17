@@ -1,12 +1,12 @@
 # Back up the source
 
-Use the **same shell** as the [review](review.md) (variables `NS`, `STS`, `POD`, the `v` helper and the private folder).
+Use the **setup shell** from [Pre-checks, step 0](../plan/checks.md#0-setup), with `POD` set to the active pod. Do the [review](review.md) first.
 
 ### B1. Save the Kubernetes side (both storage types)
 
 ```bash
-oc get statefulset,svc,route,cm,serviceaccount,rolebinding,pvc -n $NS -o yaml > k8s-resources.yaml
-oc get secret -n $NS -o yaml > k8s-secrets.yaml        # SENSITIVE: TLS keys and tokens
+oc_v get statefulset,svc,route,cm,serviceaccount,rolebinding,pvc -o yaml > k8s-resources.yaml
+oc_v get secret -o yaml > k8s-secrets.yaml        # SENSITIVE: TLS keys and tokens
 ```
 
 ### B2. Raft storage: snapshot (no downtime)
@@ -16,10 +16,10 @@ oc get secret -n $NS -o yaml > k8s-secrets.yaml        # SENSITIVE: TLS keys and
 ```bash
 SNAP=vault-1.15.2-$(date +%F-%H%M).snap
 v operator raft snapshot save /tmp/backup.snap
-oc exec -n $NS $POD -- cat /tmp/backup.snap > "$SNAP"
-oc exec -n $NS $POD -- sha256sum /tmp/backup.snap      # compare with the next line
+oc_v exec $POD -- cat /tmp/backup.snap > "$SNAP"
+oc_v exec $POD -- sha256sum /tmp/backup.snap      # compare with the next line
 shasum -a 256 "$SNAP" | tee "$SNAP.sha256"             # Linux: sha256sum
-oc exec -n $NS $POD -- rm -f /tmp/backup.snap
+oc_v exec $POD -- rm -f /tmp/backup.snap
 ```
 
 The two hashes must be identical and the file must not be empty (`ls -lh "$SNAP"`). The 1.15.2 CLI can't inspect a snapshot. With a newer CLI: `vault operator raft snapshot inspect "$SNAP"`.
@@ -31,13 +31,13 @@ Skip to **B4**.
 While Vault is down, downstream Vaults that restart **can't unseal**. Agree a window, and have the unseal key holders present.
 
 ```bash
-REPLICAS=$(oc get statefulset $STS -n $NS -o jsonpath='{.spec.replicas}')
-IMAGE=$(oc get statefulset $STS -n $NS -o jsonpath='{.spec.template.spec.containers[0].image}')
-PVC=data-${STS}-0                      # confirm with: oc get pvc -n $NS
-oc scale statefulset/$STS -n $NS --replicas=0
-oc wait -n $NS --for=delete pod/$POD --timeout=180s
+REPLICAS=$(oc_v get statefulset $STS -o jsonpath='{.spec.replicas}')
+IMAGE=$(oc_v get statefulset $STS -o jsonpath='{.spec.template.spec.containers[0].image}')
+PVC=data-${STS}-0                      # confirm with: oc_v get pvc
+oc_v scale statefulset/$STS --replicas=0
+oc_v wait --for=delete pod/$POD --timeout=180s
 
-cat <<EOF | oc apply -n $NS -f -
+cat <<EOF | oc_v apply -f -
 apiVersion: v1
 kind: Pod
 metadata:
@@ -54,12 +54,12 @@ spec:
     - name: data
       persistentVolumeClaim: { claimName: $PVC, readOnly: true }
 EOF
-oc wait -n $NS --for=condition=Ready pod/vault-pvc-reader --timeout=180s
+oc_v wait --for=condition=Ready pod/vault-pvc-reader --timeout=180s
 
 TAR=vault-1.15.2-filedata-$(date +%F-%H%M).tgz
-oc exec -n $NS vault-pvc-reader -- tar czf - -C /vault/data . > "$TAR"
+oc_v exec vault-pvc-reader -- tar czf - -C /vault/data . > "$TAR"
 tar tzf "$TAR" | head && shasum -a 256 "$TAR" | tee "$TAR.sha256"
-oc delete pod vault-pvc-reader -n $NS
+oc_v delete pod vault-pvc-reader
 ```
 
 If `tar` reports *permission denied*, give the reader pod the same `securityContext` as the StatefulSet.
@@ -78,7 +78,7 @@ If `tar` reports *permission denied*, give the reader pod the same `securityCont
 Only if your storage supports CSI snapshots (`oc get volumesnapshotclass`). It is an extra safety net, not a replacement for B2 or B3.
 
 ```bash
-cat <<EOF | oc apply -n $NS -f -
+cat <<EOF | oc_v apply -f -
 apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshot
 metadata:
@@ -88,7 +88,7 @@ spec:
   source:
     persistentVolumeClaimName: data-${STS}-0
 EOF
-oc get volumesnapshot -n $NS          # wait for READYTOUSE=true
+oc_v get volumesnapshot          # wait for READYTOUSE=true
 ```
 
 ### B5. Protect and store
@@ -115,4 +115,4 @@ unset VAULT_TOKEN; unset -f v
 - [ ] Copy stored off the cluster and off your machine
 - [ ] Labelled with the Vault version (restore only on the same or a newer version)
 - [ ] Vault is unsealed again (unless this was the cutover)
-- [ ] Restore tested on a scratch Vault. For this migration that is the rehearsal ([runbook §5](../migration/4-rehearsal.md)).
+- [ ] Restore tested on a scratch Vault. For this migration that is the rehearsal ([runbook §5](../unsealer/3-rehearsal.md)).

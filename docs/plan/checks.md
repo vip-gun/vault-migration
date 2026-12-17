@@ -1,13 +1,21 @@
 # Pre-checks per Vault
 
-Six checks to run on **each** downstream Vault (TST first, then STG, PRD), before the backups and the certificate work. All of them are read-only except step 6, which creates a backup file. Record the results in the table at the end.
+Six checks to run on **each** downstream Vault (TST first, then STG, PRD), before the backups and the certificate work. They are read-only, except step 6, which creates a backup file. Record the results in the table at the end.
+
+This page also holds the **setup shell** (step 0) used by every other command page: [Review](../backups/review.md), [Back up](../backups/backup.md), [Certificate renewal](../certificates/renewal.md) and the [Debugging](../debugging/index.md) pages.
 
 !!! warning "Keep the output private"
     Several steps touch tokens and configuration that contain secrets. Work in a private folder **outside this repository**, and never paste raw `token` lines.
 
 ## 0. Setup
 
-One shell per Vault. Replace the placeholders.
+**Before you start**
+
+- [ ] `oc` logged in to both clusters as admin, plus `helm` and `jq` on your machine
+- [ ] A Vault **admin token** for this Vault and one for the unsealer
+- [ ] The **unseal or recovery key holders** are known and reachable. A backup is useless without them.
+
+One shell (bash or zsh) per Vault. Replace the placeholders.
 
 ```bash
 export ENVNAME=tst                  # tst, stg or prd
@@ -19,10 +27,14 @@ export UCTX=<unsealer-cluster-context>
 export UNS=<unsealer-namespace>
 export UPOD=<unsealer-pod>          # a running, unsealed unsealer pod
 
+oc --context "$CTX"  whoami --show-server       # confirm both are the clusters you expect
+oc --context "$UCTX" whoami --show-server
+
 BK=~/vault-checks-$ENVNAME-$(date +%F); mkdir -p "$BK" && chmod 700 "$BK" && cd "$BK"; umask 077
 
-oc_v() { oc --context "$CTX" -n "$NS" "$@"; }       # the Vault cluster
-oc_u() { oc --context "$UCTX" -n "$UNS" "$@"; }     # the unsealer cluster
+oc_v()   { oc --context "$CTX" -n "$NS" "$@"; }                      # the Vault cluster
+oc_u()   { oc --context "$UCTX" -n "$UNS" "$@"; }                    # the unsealer cluster
+helm_v() { helm --kube-context "$CTX" --namespace "$NS" "$@"; }
 
 printf 'Vault admin token (this Vault): '; read -rs VAULT_TOKEN; echo
 printf 'Unsealer admin token: ';          read -rs UTOKEN; echo
@@ -32,7 +44,11 @@ v() { printf '%s' "$VAULT_TOKEN" | oc_v exec -i "$POD" -- sh -c 'VAULT_TOKEN="$(
 u() { printf '%s' "$UTOKEN" | oc_u exec -i "$UPOD" -- sh -c 'VAULT_TOKEN="$(cat)" vault "$@"' vault "$@"; }
 ```
 
-Set `POD` after step 5 (it needs the active pod). At the end: `unset VAULT_TOKEN UTOKEN; unset -f v u oc_v oc_u`.
+`POD` is set in step 5 (it must be the active pod). At the end: `unset VAULT_TOKEN UTOKEN; unset -f v u oc_v oc_u helm_v`.
+
+For the unsealer itself (goal 3), set `CTX`, `NS` and `STS` to the unsealer's values.
+
+If `v` fails with a certificate error, the pod's `VAULT_ADDR` or `VAULT_CACERT` doesn't match its listener: `oc_v exec "$POD" -- env | grep VAULT`.
 
 ## 1. Seal address and port
 
@@ -48,7 +64,15 @@ echo "$ADDR"
 oc_v exec "${STS}-0" -- vault status -address="$ADDR" | grep -E 'Seal Type|Initialized|Sealed'
 ```
 
-**Good:** `Initialized true`, and the port in `$ADDR` matches the one that answers (443 for a Route). A `connection refused` means the wrong port or a stopped unsealer: see [Check the unsealer link](debugging/unsealer-link.md).
+| Result | Meaning |
+|---|---|
+| `Initialized true` | Network and TLS are fine. The port in `$ADDR` is the one that answers (443 for a Route). |
+| `connection timed out` | A firewall or NetworkPolicy drops the traffic, or the egress IP isn't allowed. |
+| `connection refused` | The host answered but nothing listens on that port. Check the port first (a Route listens on 443, not 8200), then that the unsealer pod runs (`oc_u get pods`), then `oc_u get svc,route`. |
+| `certificate signed by unknown authority` | The network is fine, trust is missing (step 2). |
+| `certificate is valid for ..., not ...` | The address isn't in the certificate's SANs. |
+
+Before the unsealer migration, repeat this step with the **new VM address**, from each cluster.
 
 ## 2. TLS trust
 
@@ -100,7 +124,7 @@ unset T
 | `renewable false` | It can't be renewed. |
 | `permission denied` or `bad token` | It has already expired. |
 
-More: [Seal token](debugging/seal-token.md).
+Why this happens and how to fix it: [Seal token](../debugging/seal-token.md).
 
 ## 4. Transit key and policy
 
@@ -116,41 +140,17 @@ u policy read autounseal
 
 ## 5. Deployment, HA and the active pod
 
+Run steps **A1 and A2** of [Review the source](../backups/review.md). Then set the active pod, which every later command needs:
+
 ```bash
-helm --kube-context "$CTX" list -n "$NS"                     | tee helm-release.txt
-helm --kube-context "$CTX" history "$RELEASE" -n "$NS"       | tee helm-history.txt
-helm --kube-context "$CTX" get values "$RELEASE" -n "$NS" -a > helm-values.yaml    # SENSITIVE: may contain the token
-helm --kube-context "$CTX" get manifest "$RELEASE" -n "$NS"   > helm-manifest.yaml
-
-oc_v get statefulset "$STS" -o jsonpath='replicas={.spec.replicas} updateStrategy={.spec.updateStrategy.type} image={.spec.template.spec.containers[0].image}{"\n"}' | tee statefulset.txt
-oc_v get pod -o wide | tee pods.txt
-
-for p in $(oc_v get pod -o name | grep "/${STS}-[0-9]"); do
-  echo "== $p"; oc_v exec "${p#pod/}" -- vault status | grep -E 'Version|Sealed|Storage Type|Seal Type|HA Mode|Active Node'
-done | tee vault-status.txt
-
-oc_v get pod -l vault-active=true -o name        # the active pod, when service registration is enabled
-export POD=<active-pod-name>                     # from the line above, or the pod that says "HA Mode active"
-v operator raft list-peers | tee raft-peers.txt
+export POD=<active-pod-name>      # the pod that says "HA Mode active" in A2
 ```
 
-Write down: the chart version and the release name, whether replicas is 1 or more, and the update strategy (`OnDelete` means pods change only when you delete them). If `helm list` doesn't show the release, it wasn't installed with Helm, and you can't use `helm upgrade` on it.
+Write down: the chart version and release name, whether replicas is 1 or more, the update strategy (`OnDelete` means pods change only when you delete them), and whether `helm list` shows the release at all. If it doesn't, the Vault wasn't installed with Helm and you can't `helm upgrade` it.
 
 ## 6. Manual backup
 
-Back up the **active** pod (`POD` from step 5). This is also your first test of the backup procedure.
-
-```bash
-SNAP=vault-$ENVNAME-$(date +%F-%H%M).snap
-v operator raft snapshot save /tmp/backup.snap
-oc_v exec "$POD" -- cat /tmp/backup.snap > "$SNAP"
-oc_v exec "$POD" -- sha256sum /tmp/backup.snap          # compare with the next line
-shasum -a 256 "$SNAP" | tee "$SNAP.sha256"              # Linux: sha256sum
-oc_v exec "$POD" -- rm -f /tmp/backup.snap
-ls -lh "$SNAP"
-```
-
-**Good:** the two hashes are identical and the file isn't empty. Then encrypt and store it off the cluster as in [Back up](backup/backup.md) (step B5). Errors: [Raft snapshot errors](debugging/snapshot-errors.md).
+Run step **B2** of [Back up](../backups/backup.md) on the active pod. This is also your first test of the backup procedure. Then encrypt and store the file as in **B5**. If it fails: [Raft snapshot errors](../debugging/snapshot-errors.md).
 
 ## Results
 

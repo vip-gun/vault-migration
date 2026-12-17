@@ -6,66 +6,54 @@ hide:
 
 <div class="hero" markdown>
 
-# Move the Vault unsealer off OpenShift
+# Vault: back up, re-certificate, migrate, upgrade
 
-One RHEL 9 VM, Vault 2.2.2, fully offline. A tested path from **1.15.2** on OpenShift, with backup, rehearsal and rollback.
+Four Vaults on OpenShift, one unsealer moving to a RHEL 9 VM. Four goals, in priority order, with the checks and commands for each.
 
-[Start with the backup](backup/review.md){ .md-button .md-button--primary }
-[Read the runbook](migration/1-assess.md){ .md-button }
+[Start with the pre-checks](plan/checks.md){ .md-button .md-button--primary }
+[Read the plan](plan/index.md){ .md-button }
 
 </div>
 
 <div class="flow" markdown>
-<div class="node" markdown><strong>:material-kubernetes: OpenShift</strong><span>Vault CE 1.15.2 · Helm chart</span></div>
-<div class="arrow">➜</div>
-<div class="node" markdown><strong>:material-server: RHEL 9 VM</strong><span>Vault 2.2.2 · RPM · systemd · Raft</span></div>
+<div class="node" markdown><strong>:material-kubernetes: TST · STG · PRD</strong><span>Vault 1.16.3 · 1.15.2 · 1.18.1-ubi · Raft</span></div>
+<div class="arrow">⇠</div>
+<div class="node" markdown><strong>:material-server: Unsealer</strong><span>1.15.2 on OpenShift → 2.2.2 on a RHEL 9 VM</span></div>
 </div>
 
 <div class="badges" markdown>
-<span>Transit auto-unseal for 3 Vaults</span>
-<span>1.15.2 · 1.16.3 · 1.18.1-ubi</span>
-<span>No internet, Satellite only</span>
-<span>Downstream upgrades out of scope</span>
+<span>Transit auto-unseal</span>
+<span>Microsoft PKI, sub CA expires Feb 2027</span>
+<span>VM: no internet, Satellite only</span>
+<span>No tokens lost</span>
 </div>
 
-## The plan
+## The goals
 
 <div class="steps" markdown>
 
 <div class="step" markdown>
-**Build the offline packages**
+**Backups**
 
-Signed Vault RPM for the VM and `oc` for the admin host. [Vault package](install/vault-package.md) · [oc package](install/oc-package.md)
+Automated backups of TST, STG and PRD, and a tested restore. [Backups](backups/index.md)
 </div>
 
 <div class="step" markdown>
-**Review and back up the source**
+**Certificates**
 
-Inventory, tokens and policies, then a Raft snapshot or a cold copy. [Review](backup/review.md) · [Back up](backup/backup.md)
+Replace the certificates on all four Vaults before the sub CA expires: TST, STG, PRD, then the unsealer. [Certificates](certificates/index.md)
 </div>
 
 <div class="step" markdown>
-**Prepare the VM and certificates**
+**Unsealer migration**
 
-Install, configure, and issue a certificate from your Microsoft CA. [Prepare the VM](migration/2-prepare-vm.md) · [Certificates](migration/3-certificates.md)
+Move the unsealer out of OpenShift onto a dedicated VM, offline. [Unsealer migration](unsealer/index.md)
 </div>
 
 <div class="step" markdown>
-**Rehearse**
+**Upgrades**
 
-Restore on 2.2.2 and auto-unseal once from each downstream version. [Rehearse](migration/4-rehearsal.md)
-</div>
-
-<div class="step" markdown>
-**Cut over**
-
-Final backup, restore, validate, and point the downstream Vaults at the new address. [Cut over](migration/5-cutover.md)
-</div>
-
-<div class="step" markdown>
-**Operate**
-
-Metrics, a daily snapshot, and decommission the old deployment after a safe period. [Operate](migration/6-operate.md)
+Upgrade TST, STG and PRD to the latest stable version without losing issued tokens. [Upgrades](upgrades/index.md)
 </div>
 
 </div>
@@ -74,23 +62,27 @@ Metrics, a daily snapshot, and decommission the old deployment after a safe peri
 
 <div class="grid cards" markdown>
 
--   :material-shield-key: **Access**
+-   :material-clipboard-check-outline: **Pre-checks**
 
     ---
 
-    Cluster admin on the source, a Vault admin token, and the **unseal key holders** reachable.
+    Six read-only checks per Vault, with copy-paste commands. They include a first manual backup.
+
+    [:octicons-arrow-right-24: Pre-checks](plan/checks.md)
 
 -   :material-calendar-clock: **A window**
 
     ---
 
-    Agreed with the owners of the three downstream Vaults. They can't unseal while the source is down.
+    Agreed with the owners of the three Vaults. They can't unseal while the unsealer is down.
 
--   :material-undo-variant: **Rollback**
+-   :material-bug-outline: **When something fails**
 
     ---
 
-    Vault 2.x data can't be downgraded, so the old instance stays as the fallback until you decommission it.
+    Snapshot errors, unsealer reachability and the seal token have their own pages.
+
+    [:octicons-arrow-right-24: Debugging](debugging/index.md)
 
 </div>
 

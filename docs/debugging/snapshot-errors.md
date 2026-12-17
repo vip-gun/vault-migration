@@ -1,6 +1,6 @@
 # Raft snapshot errors
 
-These errors were seen on the three downstream Vaults. Commands use the `v` helper and the variables from the [review guide](../backup/review.md). Causes 1 and 2 are the usual ones.
+These errors were seen on the three downstream Vaults. Commands use the setup shell from [Pre-checks, step 0](../plan/checks.md#0-setup). Causes 1 and 2 are the usual ones.
 
 ## `incomplete snapshot, unable to read SHA256SUMS.sealed file`
 
@@ -18,13 +18,10 @@ export POD=<leader-pod>
 
 ```bash
 # On the failing Vault: seal errors in the log
-oc logs -n $NS $POD --tail=200 | grep -iE 'seal|transit|permission denied|expired|token'
-
-# On the unsealer: is the token this Vault uses still valid?
-vault token lookup -accessor <accessor>      # check ttl, expire_time, renewable
+oc_v logs $POD --tail=200 | grep -iE 'seal|transit|permission denied|expired|token'
 ```
 
-If it has expired, issue a new periodic token on the unsealer with the Transit policy, put it in the downstream seal stanza (or its `VAULT_TOKEN`), and restart that Vault. The unsealer must be reachable for that restart to unseal.
+To see whether the token has expired, run [Pre-checks, step 3](../plan/checks.md#3-seal-token). If it has, issue a new periodic token on the unsealer with the Transit policy, put it in the downstream seal stanza (or its `VAULT_TOKEN`), and restart that Vault. The unsealer must be reachable for that restart to unseal.
 
 **3. Timeout, space or permission.**
 
@@ -39,7 +36,7 @@ The pod you ran against is a **standby**. It forwarded the request to the active
 Run the snapshot on the active pod, where the CLI calls `127.0.0.1`:
 
 ```bash
-oc get pod -n $NS -o wide | grep <pod-ip-from-the-error>    # the active pod
+oc_v get pod -o wide | grep <pod-ip-from-the-error>    # the active pod
 export POD=<that-pod-name>
 v status | grep -E 'HA Mode|Active Node'                    # should say: active
 v operator raft snapshot save /tmp/backup.snap
@@ -50,4 +47,4 @@ v operator raft snapshot save /tmp/backup.snap
 
 The active node can move after a restart or election, so check `list-peers` again before each backup.
 
-**Longer term:** any client that follows a standby's redirect fails verification, because the pod IP isn't in the certificate. When you reissue the certificate (see [Certificate renewal](certificate-renewal.md)), set `api_addr` to a DNS name that is in the SAN list.
+**Longer term:** any client that follows a standby's redirect fails verification, because the pod IP isn't in the certificate. When you reissue the certificate (see [Certificate renewal](../certificates/renewal.md)), set `api_addr` to a DNS name that is in the SAN list.

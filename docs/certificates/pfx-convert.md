@@ -73,13 +73,13 @@ echo "Key matches the certificate: yes"
 
 ## Use the result
 
-Name the output files `vault.crt` and `vault.key` when the script asks, then install them for Vault (see [Prepare the VM](../migration/2-prepare-vm.md)):
+Name the output files `vault.crt` and `vault.key` when the script asks, then install them for Vault (see [Prepare the VM](../unsealer/2-prepare-vm.md)):
 
 ```bash
 sudo install -o vault -g vault -m 640 vault.crt vault.key /opt/vault/tls/
 sudo restorecon -Rv /opt/vault/tls
 ```
 
-- **Chain order:** the server certificate comes first, followed by the intermediates from the PFX. If the PFX also contains the root, it is included too. Vault accepts that, but the root belongs in `ca.pem` for the clients ([Certificates](../migration/3-certificates.md)).
+- **Chain order:** the server certificate comes first, followed by the intermediates from the PFX. If the PFX also contains the root, it is included too. Vault accepts that, but the root belongs in `ca.pem` for the clients ([Certificates](requirements.md)).
 - **Wrong password:** the script stops with the OpenSSL error. Nothing is written.
 - **Old PFX files:** if OpenSSL 3 rejects an old RC2 or 3DES file, the script retries with `-legacy` by itself.
