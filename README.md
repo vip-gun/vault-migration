@@ -1,20 +1,26 @@
-# Vault unseal migration
+# Vault migration and maintenance
 
-Move the `vault-unseal` Vault from OpenShift to a single RHEL 9 VM, upgrading it from **1.15.2 to 2.2.2** on the way.
+Back up, re-certificate, migrate and upgrade the Vault estate: three Vaults (TST, STG, PRD) on separate OpenShift clusters, and one unsealer that moves to a RHEL 9 VM.
 
-**Guides: <https://vip-gun.github.io/vault-migration/>** (source in [docs/](docs/index.md))
+**Guides: <https://vip-gun.github.io/vault-migration/>** (source in [docs/](docs/index.md), plan in [docs/plan.md](docs/plan.md))
 
 ## Scope
 
-| | |
-|---|---|
-| **Source** | Vault CE 1.15.2, Helm chart on OpenShift |
-| **Target** | One RHEL 9 x86_64 VM, Vault 2.2.2 from the signed RPM, systemd, Raft storage |
-| **Role** | Transit auto-unseal for three downstream Vaults: 1.15.2, 1.16.3 and 1.18.1-ubi |
-| **Network** | The VM has no internet, only Red Hat Satellite |
-| **Out of scope** | Upgrading the three downstream Vaults (done later). Their only change is the unseal address. |
+| Instance | Version | Notes |
+|---|---|---|
+| TST | 1.16.3 | OpenShift, Raft. Test first. |
+| STG | 1.15.2 | OpenShift, Raft |
+| PRD | 1.18.1-ubi | OpenShift, Raft |
+| Unsealer | 1.15.2 | OpenShift, Transit auto-unseal for the three above. Moves to a RHEL 9 VM running Vault 2.2.2. |
 
-## Approach
+Goals, in priority order:
+
+1. Automated backups of TST, STG and PRD.
+2. Replace the certificates on all four Vaults (Microsoft PKI; the sub CA expires in February 2027). Order: TST, STG, PRD, unsealer.
+3. Migrate the unsealer onto a dedicated VM (no internet, only Red Hat Satellite).
+4. Upgrade TST, STG and PRD to the latest stable version without losing data, especially issued tokens.
+
+## Unsealer migration approach
 
 1. **Build offline packages** on a machine with internet: the Vault RPM for the VM, and `oc` for the admin host.
 2. **Review and back up** the source: inventory, tokens, policies, then a Raft snapshot (or a cold copy for `file` storage).
