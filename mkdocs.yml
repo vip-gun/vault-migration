@@ -40,6 +40,7 @@ nav:
       - backups/index.md
       - Review the source: backups/review.md
       - Back up: backups/backup.md
+      - Restore test: backups/restore-test.md
   - 2. Certificates:
       - certificates/index.md
       - Requirements and issuing: certificates/requirements.md

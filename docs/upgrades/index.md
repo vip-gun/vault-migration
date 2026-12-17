@@ -17,6 +17,21 @@
 
 Go TST first, then STG, then PRD. For each hop: snapshot, rehearse on a scratch Vault of the target version, upgrade, unseal, validate. If a rehearsal shows that a longer hop works, drop the intermediate steps. Verify the patch numbers on [releases.hashicorp.com/vault](https://releases.hashicorp.com/vault/) before relying on them.
 
+## Can a 1.15.2 snapshot go straight onto 2.2.2?
+
+In a test, yes. On a local Raft Vault 1.15.2 with auto-unseal, a snapshot holding a secret, a userpass user and service, periodic and batch tokens was restored with `restore -force` into a **fresh 2.2.2** Vault that used the same Transit key:
+
+| Check on 2.2.2 | Result |
+|---|---|
+| Service, periodic and batch tokens issued on 1.15.2 | All three still work |
+| Secret read, userpass login, secrets engine list | Correct |
+| Restart of the 2.2.2 Vault | Unseals by itself |
+
+Limits of this test: one node, small data, only token, userpass and KV, and no HCL config from your Vaults. So it shows the data path works, not that your Vaults will. The 2.x config and policy changes below still apply. Repeat it with a **real snapshot of each Vault** (the restore test described in [Backups](../backups/index.md), with the 2.2.2 image). If every check passes, a direct upgrade is plausible and some intermediate hops can be skipped. HashiCorp still doesn't guarantee the data store across versions, so the staged path stays the cautious default.
+
+!!! danger "Rollback is not a downgrade"
+    Restoring a snapshot taken **on 2.2.2** into 1.15.2 appeared to succeed, but the 1.15.2 Vault logged errors for a mount it doesn't know (`agent-registry/`) and ran degraded. Once a Vault has started on 2.x, rolling back means restoring the snapshot taken **before** the upgrade into the old version. Tokens issued since then are lost.
+
 ## Changes to check before each Vault
 
 - **1.19:** Vault won't unseal on upgrade if the only audit device is a `file` device with the executable mode bit set. RSA keys are limited to 8192 bits.

@@ -6,7 +6,7 @@ Four goals, in priority order, across four Vault instances in separate OpenShift
 
 | Instance | Version | Cluster | Storage | Notes |
 |---|---|---|---|---|
-| **TST** | 1.16.3 | OpenShift (TST) | Raft | Test first |
+| **TST** | 1.16.3 | OpenShift (TST) | Raft | Test first. HA with 3 pods, `vault-active` service exists, only token auth enabled. |
 | **STG** | 1.15.2 | OpenShift (STG) | Raft | |
 | **PRD** | 1.18.1-ubi | OpenShift (PRD) | Raft | |
 | **Unsealer** | 1.15.2 | OpenShift (separate cluster) | Raft | Transit auto-unseal for TST, STG and PRD. Moves to a RHEL 9 VM. |
@@ -53,5 +53,6 @@ The copy-paste commands for the checks on each Vault are on [Pre-checks](checks.
 
 - Backup destination and retention (S3, NFS, other).
 - Exact expiry dates of the sub CA and each leaf certificate ([Pre-checks, step 2](checks.md#2-tls-trust)).
-- Whether the three Vaults are single pod or HA, and the update strategy of each ([Pre-checks, step 5](checks.md#5-deployment-ha-and-the-active-pod)).
+- Whether STG and PRD are single pod or HA, and the update strategy of each ([Pre-checks, step 5](checks.md#5-deployment-ha-and-the-active-pod)). TST is HA with 3 pods.
+- Which auth methods STG and PRD have enabled (TST has only token auth).
 - Network path from each Vault cluster to the VM's new address ([Pre-checks, step 1](checks.md#1-seal-address-and-port)).
