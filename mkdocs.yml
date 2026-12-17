@@ -34,6 +34,7 @@ theme:
 nav:
   - Home: index.md
   - Plan: plan.md
+  - Pre-checks: checks.md
   - Install:
       - Vault package: install/vault-package.md
       - oc CLI package: install/oc-package.md

@@ -48,6 +48,10 @@ Before the unsealer's chain changes, each Vault's `tls_ca_cert` (its `seal "tran
 - **Restore test:** a scratch Vault must be able to unseal the snapshot, which needs the same Transit key on the unsealer. Rehearse this before relying on it.
 - **Roll out one Vault at a time**, and repeat the same checklist for each.
 
+## Checks
+
+The copy-paste commands for the checks on each Vault are on [Pre-checks](checks.md).
+
 ## Open items
 
 - Backup destination and retention (S3, NFS, other).
